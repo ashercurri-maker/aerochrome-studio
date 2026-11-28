@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aerochrome Studio</title>
+<meta name="description" content="Turn full-spectrum infrared RAW photos into Kodak Aerochrome style false colour, right in your browser. Free; your photos never leave your device.">
+<meta name="theme-color" content="#141316">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Aerochrome">
+<style>
+  :root {
+    --bg: #141316; --panel: #1d1c20; --line: #2e2c33; --text: #ece9ef; --muted: #9a95a3;
+    --accent: #e0336b; --accent-ink: #fff;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         display: grid; grid-template-columns: 230px 1fr 320px; grid-template-rows: 100%; }
+  aside, .side { background: var(--panel); overflow-y: auto; }
+  #files { border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; }
+  #files .open-h { display: flex; align-items: center; justify-content: space-between; }
+  #clear-all { background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; padding: 6px 8px; border-radius: 6px; }
+  #clear-all:hover { color: var(--text); background: #2a2830; }
+  #clear-all[hidden] { display: none; }
+  #files h2, .side h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 8px 8px; font-weight: 600; }
+  #files .b.wide { width: 100%; margin: 4px 0 6px; }
+  #files .item { display: flex; align-items: center; border-radius: 6px; }
+  #files .item:hover { background: #2a2830; }
+  #files .item.on { background: var(--accent); color: var(--accent-ink); }
+  #files .item .x { width: auto; padding: 4px 10px; color: inherit; opacity: .6; background: none; border: 0; cursor: pointer; font-size: 16px; }
+  #files .item .x:hover { opacity: 1; background: none; }
+  #files .item small { display: block; font-size: 11px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #files .item .name { min-width: 0; flex: 1; }
+  #files .item .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 4px; flex: none; visibility: hidden; }
+  #files .item.edited .dot { visibility: visible; }
+  #files .item.on .dot { background: #fff; }
+  #files button.name { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit;
+                  padding: 7px 10px; border-radius: 6px; cursor: pointer; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #files .about { margin-top: auto; padding: 14px 8px 4px; color: var(--muted); font-size: 12px; }
+  #files .about b { color: var(--text); font-weight: 600; }
+  #install { margin-top: 8px; width: 100%; }
+  main { position: relative; display: flex; align-items: center; justify-content: center; padding: 16px; min-width: 0; min-height: 0; }
+  main canvas { max-width: 100%; max-height: 100%; box-shadow: 0 6px 30px #0008; display: none;
+                -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  main canvas.on { display: block; }
+  main.drag::after { content: "Drop photos to open them"; position: absolute; inset: 10px; border: 2px dashed var(--accent); border-radius: 14px;
+                     display: flex; align-items: center; justify-content: center; font-size: 18px; background: #141316d0; }
+  #badge { position: absolute; top: 14px; left: 16px; font-size: 12px; color: var(--muted); background: #0009; padding: 4px 8px; border-radius: 4px; max-width: calc(100% - 60px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #badge:empty { display: none; }
+  #badge.before { color: #fff; background: #000c; }
+  #busy { position: absolute; top: 14px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity .15s; }
+  #busy.on { opacity: 1; }
+  #welcome { max-width: 440px; text-align: center; color: var(--muted); padding: 10px; }
+  #welcome h1 { color: var(--text); font-size: 26px; margin: 0 0 6px; letter-spacing: -.01em; }
+  #welcome .swatch { height: 6px; border-radius: 3px; margin: 0 auto 18px; width: 140px; background: linear-gradient(90deg, #c8102e, #e0336b, #f2a541, #f4e3b1, #2c6fd6); }
+  #welcome p { margin: 8px 0; }
+  #welcome .b { margin-top: 12px; font-size: 15px; padding: 10px 18px; }
+  #welcome small { display: block; margin-top: 16px; font-size: 12px; }
+  .side { border-left: 1px solid var(--line); padding: 12px 14px 20px; }
+  .group { border-bottom: 1px solid var(--line); padding: 6px 0 12px; }
+  .row { margin: 10px 2px 0; }
+  .row .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .row label { font-weight: 500; }
+  .row output { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; text-align: right; cursor: pointer; }
+  .row .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; margin: 8px 0 0;
+                      background: var(--track, #3a3840); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+                      background: #f3f1f5; border: 2px solid #141316; box-shadow: 0 0 0 1px #0006; cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #f3f1f5; border: 2px solid #141316; }
+  input[type=range]:disabled { opacity: .45; }
+  select, input[type=text] { width: 100%; background: #26242b; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font: inherit; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  button.b { background: #2b2931; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; cursor: pointer; font: inherit; }
+  button.b:hover { background: #35323c; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { filter: brightness(1.1); background: var(--accent); }
+  button.b:disabled { opacity: .5; cursor: default; }
+  button.link { background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: 12px; cursor: pointer; padding: 4px 2px; }
+  button.link:hover { color: var(--text); }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 2px 0; }
+  .check { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 13px; }
+  #log { white-space: pre-wrap; font-size: 12px; line-height: 1.45; color: var(--muted); background: #121115; border-radius: 6px;
+         padding: 8px; margin-top: 10px; max-height: 180px; overflow-y: auto; display: none; }
+  progress { width: 100%; margin-top: 8px; display: none; accent-color: var(--accent); }
+  kbd { background: #2b2931; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
+  #saveout { display: none; margin-top: 10px; width: 100%; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  @media (max-width: 900px) {
+    html, body { height: auto; }
+    body { display: flex; flex-direction: column; }
+    main { position: sticky; top: 0; z-index: 10; background: var(--bg); height: 46vh; padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); order: 1; border-bottom: 1px solid var(--line); }
+    main.empty { position: static; height: auto; min-height: 46vh; }
+    #files { order: 2; border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
+    #files .about { display: none; }
+    .side { order: 3; border-left: 0; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+    #badge { top: max(12px, env(safe-area-inset-top)); left: 12px; }
+    #busy { top: max(14px, env(safe-area-inset-top)); right: 14px; }
+    .mobile-about { display: block !important; }
+  }
+  .mobile-about { display: none; color: var(--muted); font-size: 12px; padding: 14px 2px 0; }
+  @media (pointer: coarse) {
+    input[type=range] { height: 8px; margin: 14px 0 6px; }
+    input[type=range]::-webkit-slider-thumb { width: 28px; height: 28px; }
+    .row { margin-top: 14px; }
+    .row output { padding: 4px 0 4px 12px; }
+    button.b, select, input[type=text] { min-height: 44px; font-size: 16px; }
+    #files button.name { padding: 10px; }
+    .kb { display: none; }
+  }
+</style>
+</head>
+<body>
+<aside id="files">
+  <button class="b primary wide" id="pick">Open photos…</button>
+  <button class="b wide" id="pick-dir" style="display:none">Open a folder…</button>
+  <input type="file" id="file-in" class="sr" multiple tabindex="-1">
+  <input type="file" id="dir-in" class="sr" webkitdirectory tabindex="-1">
+  <p class="hint" id="open-hint" style="margin:2px 8px 10px">Or drag photos onto the page.</p>
+  <div class="open-h"><h2>Open</h2><button id="clear-all" title="Close every open photo. Their settings stay saved." hidden>Clear all</button></div>
+  <div id="list"><p class="hint" style="margin:0 8px">No photos open yet.</p></div>
+  <div class="about">
+    <b>Aerochrome Studio</b> · free<br>
+    Your photos stay on this device. Nothing is uploaded.
+    <button class="b" id="install" style="display:none">Install as an app</button>
+  </div>
+</aside>
+
+<main id="main" class="empty">
+  <canvas id="view"></canvas>
+  <div id="welcome">
+    <div class="swatch"></div>
+    <h1>Aerochrome Studio</h1>
+    <p>Turn full-spectrum infrared photos into Kodak Aerochrome style colour: red foliage, deep blue skies.</p>
+    <p>Open RAW files from your camera (Sony ARW, DNG, Canon CR2/CR3, Nikon NEF, Fuji RAF and more), or JPEGs.</p>
+    <button class="b primary" id="pick2">Open photos…</button>
+    <small id="welcome-note">Everything runs in your browser. Your photos are never uploaded.</small>
+  </div>
+  <div id="badge"></div>
+  <div id="busy"></div>
+</main>
+
+<section class="side">
+  <div class="group">
+    <h2>Preset</h2>
+    <select id="preset" aria-label="Preset"></select>
+    <p class="hint" id="preset-note"></p>
+    <p class="hint">Press and hold the photo<span class="kb"> (or hold <kbd>\</kbd>)</span> to see it without your slider changes. Tap a slider's number to reset it.</p>
+  </div>
+
+  <div class="group" id="g-wb"><h2>White balance</h2></div>
+  <div class="group" id="g-foliage"><h2>Foliage</h2></div>
+  <div class="group" id="g-sky"><h2>Sky &amp; water</h2></div>
+  <div class="group" id="g-skin"><h2>Skin</h2></div>
+  <div class="group" id="g-basic"><h2>Tone</h2></div>
+
+  <div class="group">
+    <h2>Settings &amp; export</h2>
+    <p class="hint" style="margin-top:0">Each photo keeps its own settings<span class="kb">. Copy them from one photo and paste onto another (Cmd+Shift+C / Cmd+Shift+V)</span>.</p>
+    <div class="btns">
+      <button class="b" id="reset">Reset photo</button>
+      <button class="b" id="copy" title="Cmd+Shift+C">Copy settings</button>
+      <button class="b" id="paste" title="Cmd+Shift+V" disabled>Paste settings</button>
+      <button class="b" id="paste-all" disabled>Paste to all open</button>
+      <button class="b" id="exp-one">Export this photo</button>
+      <button class="b primary" id="exp-all">Export all open</button>
+    </div>
+    <label class="check"><input type="checkbox" id="quick"> Quick half-size JPEGs</label>
+    <label class="check"><input type="checkbox" id="tiff"> Also save a 16-bit TIFF (large, for editing)</label>
+    <div id="dest-wrap" style="display:none">
+      <label class="hint" for="dest" style="display:block;margin-top:10px">Save exports to</label>
+      <select id="dest">
+        <option value="downloads">Your Downloads folder</option>
+        <option value="folder">A folder you choose…</option>
+      </select>
+    </div>
+    <p class="hint" id="dest-hint"></p>
+    <progress id="prog" max="1" value="0"></progress>
+    <button class="b primary" id="saveout"></button>
+    <div id="log"></div>
+  </div>
+
+  <div class="group">
+    <h2>My presets</h2>
+    <input type="text" id="pname" placeholder="Preset name, e.g. deep red azure" aria-label="Preset name">
+    <div class="btns">
+      <button class="b" id="save">Save preset</button>
+      <button class="b" id="del-preset" disabled>Delete preset</button>
+    </div>
+    <p class="hint">Saved presets live in this browser. To share a look, <button class="link" id="share-preset">save it as a file</button> or <button class="link" id="load-preset">load a preset file</button>.</p>
+    <input type="file" id="preset-in" class="sr" accept=".json,application/json" tabindex="-1">
+  </div>
+  <p class="mobile-about"><b>Aerochrome Studio</b> is free. Your photos stay on this phone and are never uploaded.</p>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

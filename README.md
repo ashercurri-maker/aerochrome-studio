@@ -1,0 +1,42 @@
+# Aerochrome Studio
+
+**Turn full-spectrum infrared photos into Kodak Aerochrome style false colour, right in your browser.** You get red foliage and deep blue skies with no software to install. It's free.
+
+**Open it:** https://ashercurri-maker.github.io/aerochrome-studio/
+
+- **Private.** Your photos never leave your computer or phone. Everything runs in the browser, and nothing is uploaded.
+- **RAW files.** It reads Sony ARW, DNG, Canon CR2/CR3, Nikon NEF, Fuji RAF, Olympus ORF, Panasonic RW2 and more, plus JPEG and PNG.
+- **Simple sliders.** Each slider is a look, not a channel-mixer number:
+  - White balance: temperature and tint
+  - Foliage: red ↔ pink
+  - Sky and water: blue ↔ teal, and blue intensity
+  - Skin: tone, and a fix for a green cast
+  - Exposure, highlights, contrast and saturation
+- **No halos.** Every adjustment works inside the colour conversion itself rather than through hue masks, so you never get halos around leaves.
+- **Presets.** Bright poppy, violent red, and the base presets for a triple bandpass filter and a yellow-only filter. You can save your own and share them as files.
+- **Per-photo settings,** with copy and paste between photos.
+- **Export.** Full-size JPEGs, plus an optional 16-bit TIFF for further editing.
+- **Works offline and installs as an app.**
+  - Chrome or Edge on a computer: click *Install* in the address bar.
+  - Safari on a Mac: *File › Add to Dock*.
+  - iPhone: *Share › Add to Home Screen*.
+
+## Which preset should I use?
+| Your camera setup | Start with |
+|---|---|
+| Full-spectrum camera + Tiffen #12 yellow + MidOpt triple bandpass | *Triple bandpass (standard)*, *Bright poppy* or *Violent red* |
+| Full-spectrum camera + Tiffen #12 yellow only (set a custom white balance on foliage) | *Yellow filter: Infrachrome model* or *Yellow filter: channel mixer* |
+
+## On iPhone
+Tap **Open photos…**, then **Choose File** to pick RAW files from Files or iCloud Drive. The Photos library may give the page a JPEG instead of the RAW. When an export finishes, tap **Save** to put the results in Photos.
+
+## For developers
+It's a static site with no build step. Serve the folder with any web server, for example `python3 -m http.server`. Opening `index.html` straight from disk won't work.
+- `aero.js`: the conversion.
+- `engine.js`: a worker that renders previews and exports.
+- `app.js`: the interface.
+- `vendor/libraw`: LibRaw compiled to WebAssembly.
+
+The conversion is a port of the original Python tool and is tested against it pixel by pixel. After changing any file, bump `VERSION` in `sw.js` so installed copies pick up the update.
+
+MIT licence. See [LICENSE](LICENSE), including the third-party notices.
