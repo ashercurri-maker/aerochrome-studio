@@ -480,7 +480,17 @@ function log(t) { const l = $("log"); l.style.display = "block"; l.textContent =
 let installEvt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("install").style.display = "block"; });
 $("install").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("install").style.display = "none"; });
-if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  // When a new version of the app installs itself, switch to it: straight away if
+  // no photos are open, otherwise offer a reload so nobody loses their place.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController) return;
+    if (!files.length) location.reload();
+    else log("A new version of Aerochrome Studio is ready. Reload the page to use it (your settings are kept).");
+  });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => reg.update()).catch(() => {});
+}
 
 // ---- start ------------------------------------------------------------------------------------
 buildSliders();
