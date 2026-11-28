@@ -240,9 +240,18 @@ function closeFile(id) {
 }
 function emptyView() {
   $("view").classList.remove("on"); $("welcome").style.display = ""; $("main").classList.add("empty"); $("badge").textContent = "";
+  loadSettings(null);   // no photo: show the preset's own values
+  enablePhotoControls(false);
+}
+// Sliders and per-photo buttons only make sense with a photo open.
+function enablePhotoControls(on) {
+  for (const [, key] of SLIDERS) $("s-" + key).disabled = !on;
+  for (const id of ["reset", "copy", "exp-one", "exp-all"]) $(id).disabled = !on || (busyExport && id.startsWith("exp"));
+  $("paste").disabled = $("paste-all").disabled = !on || !clipboard;
 }
 function select(id) {
   current = id;
+  enablePhotoControls(true);
   document.querySelectorAll("#list .item").forEach((el) => el.classList.toggle("on", el.dataset.id === id));
   loadSettings(edits[id]);
   render();
@@ -289,9 +298,9 @@ $("view").addEventListener("contextmenu", (e) => e.preventDefault());
 
 $("preset").addEventListener("change", () => { store.set("aero-last-preset", $("preset").value); presetNote(); applyPreset($("preset").value); changed(); });
 $("reset").addEventListener("click", () => {
-  if (!current) return;
-  delete edits[current]; store.set("aero-edits", edits); markEdited();
+  if (current) { delete edits[current]; store.set("aero-edits", edits); markEdited(); }
   loadSettings(null); render();
+  if (current) log(`Reset ${nameOf(current)} to the ${presetLabel($("preset").value)} preset.`);
 });
 
 // ---- copy / paste ---------------------------------------------------------------------
@@ -482,5 +491,6 @@ fillPresets(store.get("aero-last-preset", DEFAULT_PRESET));
 loadSettings(null);
 destHint();
 showFiles();
+enablePhotoControls(false);
 // tests and power users: expose a tiny handle
 window.aeroStudio = { addFiles, exportRun, get files() { return files; }, get current() { return current; } };

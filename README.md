@@ -21,6 +21,23 @@
   - Safari on a Mac: *File › Add to Dock*.
   - iPhone: *Share › Add to Home Screen*.
 
+## The colour shifts
+Kodak Aerochrome was a colour infrared film. Each of its three layers recorded a different band of light and printed as a different colour. With the yellow filter it was shot through, blue light was blocked:
+
+| Light recorded | Shows up as |
+|---|---|
+| Infrared | Red |
+| Red | Green |
+| Green | Blue |
+
+That swap gives the familiar look:
+- **Foliage turns red to magenta.** Healthy leaves and grass reflect a lot of infrared.
+- **Red things turn yellow.** Red flowers, brick and clothing reflect red and infrared, which print as green plus red, so they come out yellow.
+- **Green things that don't reflect infrared turn blue or purple.** Green paint, plastic and cars are examples.
+- **Skies and water stay blue,** and **skin goes pale and waxy.**
+
+Aerochrome Studio rebuilds those three layers from a full-spectrum digital capture and maps them the same way.
+
 ## Which preset should I use?
 | Your camera setup | Start with |
 |---|---|

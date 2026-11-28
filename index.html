@@ -61,6 +61,8 @@
   #welcome h1 { color: var(--text); font-size: 26px; margin: 0 0 6px; letter-spacing: -.01em; }
   #welcome .swatch { height: 6px; border-radius: 3px; margin: 0 auto 18px; width: 140px; background: linear-gradient(90deg, #c8102e, #e0336b, #f2a541, #f4e3b1, #2c6fd6); }
   #welcome p { margin: 8px 0; }
+  #welcome .map { font-size: 13px; line-height: 1.5; }
+  #welcome .map b { color: var(--text); font-weight: 600; }
   #welcome .b { margin-top: 12px; font-size: 15px; padding: 10px 18px; }
   #welcome small { display: block; margin-top: 16px; font-size: 12px; }
   .side { border-left: 1px solid var(--line); padding: 12px 14px 20px; }
@@ -92,7 +94,8 @@
   progress { width: 100%; margin-top: 8px; display: none; accent-color: var(--accent); }
   kbd { background: #2b2931; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
   #saveout { display: none; margin-top: 10px; width: 100%; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .sr { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; }
+  @media (min-width: 901px) { html, body { overflow: hidden; } }
 
   @media (max-width: 900px) {
     html, body { height: auto; }
@@ -139,7 +142,8 @@
   <div id="welcome">
     <div class="swatch"></div>
     <h1>Aerochrome Studio</h1>
-    <p>Turn full-spectrum infrared photos into Kodak Aerochrome style colour: red foliage, deep blue skies.</p>
+    <p>Turn full-spectrum infrared photos into Kodak Aerochrome style colour.</p>
+    <p class="map">Aerochrome records <b>infrared as red</b>, <b>red as green</b> and <b>green as blue</b> (a yellow filter blocks blue light). So leaves, which reflect lots of infrared, turn red to magenta. Red things turn yellow. Green things that don't reflect infrared, like paint and plastic, turn blue or purple. Skies stay blue and skin goes pale.</p>
     <p>Open RAW files from your camera (Sony ARW, DNG, Canon CR2/CR3, Nikon NEF, Fuji RAF and more), or JPEGs.</p>
     <button class="b primary" id="pick2">Open photos…</button>
     <small id="welcome-note">Everything runs in your browser. Your photos are never uploaded.</small>
