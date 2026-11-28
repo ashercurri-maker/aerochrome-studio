@@ -31,8 +31,36 @@ export const BUILTIN_PRESETS = {
     raw_wb: "camera", model_space: "srgb", normalize_percentile: 99.5, white_point: 0.97,
     wb_ir: 1.0, wb_r: 0.8, wb_g: 0.96, saturation: 1.1, contrast: 1.0,
   },
+  hie_bw: {
+    label: "Kodak HIE B&W (triple bandpass)",
+    _notes: "Black & white infrared in the style of Kodak HIE through a red filter, on the triple bandpass setup. Mostly infrared plus some visible red; no bloom, halation or grain.",
+    method: "subtract", method_params: { k_r: 0.95, k_g: 1.15, ir_gain: 1.0, r_gain: 0.41, g_gain: 0.32 },
+    raw_wb: "unity", model_space: "linear", normalize_percentile: 99.5, white_point: 0.97,
+    wb_ir: 1.0, wb_r: 1.0, wb_g: 1.0, saturation: 1.0, contrast: 1.5, exposure_ev: 1.6,
+    mono: { filter: "r25", red: 30, green: 0 },
+  },
+  hie_bw_yellow: {
+    label: "Kodak HIE B&W (yellow filter)",
+    _notes: "Black & white infrared in the style of Kodak HIE through a red filter, on the yellow-filter-only setup (Infrachrome model). No bloom, halation or grain.",
+    method: "infrachrome",
+    method_params: { gamma_rx: 1.585, frac_rx: 0.30, gamma_ry: 1.148, frac_ry: 0.70, gamma_gx: 1.738, frac_gx: 0.40,
+                     gamma_gy: 1.445, frac_gy: 0.60, gamma_by: 1.000, frac_by: 0.60 },
+    raw_wb: "camera", model_space: "srgb", normalize_percentile: 99.5, white_point: 0.97,
+    wb_ir: 1.0, wb_r: 0.8, wb_g: 0.96, saturation: 1.0, contrast: 1.5, exposure_ev: 1.6,
+    mono: { filter: "r25", red: 30, green: 0 },
+  },
 };
 export const DEFAULT_PRESET = "triple_bandpass";
+
+// Lens filters for the HIE preset: how much visible red and green (in %) mix in
+// with the infrared. Blue can't be simulated: the Tiffen #12 on the camera blocks it.
+export const HIE_FILTERS = {
+  r87: { label: "#87 infrared only", red: 0, green: 0 },
+  r29: { label: "#29 deep red", red: 15, green: 0 },
+  r25: { label: "#25 red (classic HIE)", red: 30, green: 0 },
+  o21: { label: "#21 orange", red: 35, green: 15 },
+  y12: { label: "#12 yellow", red: 35, green: 30 },
+};
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -59,6 +87,9 @@ export function configFor(preset, settings) {
   const look = { ...DEFAULT_LOOK };
   for (const [k, v] of Object.entries((settings && settings.look) || {})) if (k in DEFAULT_LOOK) look[k] = +v;
   cfg.look = look;
+  // Black & white (HIE) mode: the colour look sliders don't apply
+  cfg.mono = cfg.mono ? { ...cfg.mono, ...((settings && settings.mono) || {}) } : null;
+  if (cfg.mono) cfg.look = { ...DEFAULT_LOOK };
   return cfg;
 }
 
@@ -190,8 +221,28 @@ export function makePixelFn(cfg) {
     else expose = (x) => { x = Math.max(x, 0) * evMul; return x > k ? k + (1 - k) * (1 - Math.exp(-(x - k) / sh)) : x; };
   }
   const sat = cfg.saturation, con = cfg.contrast;
-  const wir = cfg.wb_ir, wr = cfg.wb_r, wg = cfg.wb_g;
+  const wir = cfg.wb_ir, wr = cfg.wb_r, wg = cfg.wb_g, wr0 = wr, wg0 = wg;
   const srgbModel = cfg.model_space === "srgb";
+
+  if (cfg.mono) {
+    // Monochrome infrared: a weighted mix of the isolated infrared, visible red and
+    // visible green channels, in linear light, then the same tone curve as colour.
+    let wr = Math.max(0, +cfg.mono.red || 0) / 100, wgr = Math.max(0, +cfg.mono.green || 0) / 100;
+    if (wr + wgr > 1) { const t2 = wr + wgr; wr /= t2; wgr /= t2; }
+    const wi = 1 - wr - wgr;
+    return (r, g, b, o) => {
+      r = c01(r); g = c01(g); b = c01(b);
+      if (srgbModel) { r = srgbEnc(r); g = srgbEnc(g); b = srgbEnc(b); }
+      mfn(r, g, b, o);
+      let a = o[0] * wir, rr = o[1] * wr0, gg = o[2] * wg0;
+      if (!linear) { a = srgbDec(a); rr = srgbDec(rr); gg = srgbDec(gg); }
+      let y = wi * a + wr * rr + wgr * gg;
+      if (expose) y = expose(y);
+      y = srgbEnc(y);
+      if (con !== 1) { const x = c01(y); y = x + (x * x * (3 - 2 * x) - x) * (con - 1); }
+      o[0] = o[1] = o[2] = c01(y);
+    };
+  }
 
   return (r, g, b, o) => {
     // normalised input, clipped

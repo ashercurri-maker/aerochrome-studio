@@ -2,9 +2,11 @@
 // but everything runs in the browser: RAW files are decoded by LibRaw compiled
 // to WebAssembly, and the conversion runs in a background worker (engine.js).
 import LibRaw from "./vendor/libraw/index.js";
-import { BUILTIN_PRESETS, DEFAULT_PRESET, DEFAULT_LOOK, BASIC_KEYS, loadConfig, configFor } from "./aero.js";
+import { BUILTIN_PRESETS, DEFAULT_PRESET, DEFAULT_LOOK, BASIC_KEYS, HIE_FILTERS, loadConfig, configFor } from "./aero.js";
 
 const SLIDERS = [
+  ["g-mono", "mono.red", "Red light", 0, 100, 1, "None", "More", "linear-gradient(90deg,#3a3840,#c0392b)"],
+  ["g-mono", "mono.green", "Green light", 0, 100, 1, "None", "More", "linear-gradient(90deg,#3a3840,#3f9b57)"],
   // group, key, label, min, max, step, left end, right end, track gradient
   ["g-wb", "look.temp", "Temperature", -100, 100, 1, "Blue", "Amber", "linear-gradient(90deg,#4a7fd6,#3a3840 50%,#d99a3a)"],
   ["g-wb", "look.tint", "Tint", -100, 100, 1, "Green", "Magenta", "linear-gradient(90deg,#4fae6a,#3a3840 50%,#c24fb0)"],
@@ -20,6 +22,8 @@ const SLIDERS = [
 ];
 const PRESET_NOTES = {
   triple_bandpass: "For a full-spectrum camera with a Tiffen #12 yellow filter plus a MidOpt triple bandpass filter.",
+  hie_bw: "Black & white infrared like Kodak HIE: foliage and skin glow white, skies go dark. For the triple bandpass setup. Pick the lens filter below.",
+  hie_bw_yellow: "Black & white infrared like Kodak HIE: foliage and skin glow white, skies go dark. For the yellow-filter-only setup (still being tuned). Pick the lens filter below.",
   yellow_infrachrome: "For a full-spectrum camera with a Tiffen #12 yellow filter only. Set a custom white balance on foliage in the camera. This preset is still being tuned.",
 };
 const RAW_EXTS = ["dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw", "raw", "3fr", "iiq", "erf", "kdc", "mrw", "x3f", "rwl"];
@@ -72,10 +76,12 @@ function presetNote() {
   const k = $("preset").value;
   $("preset-note").textContent = PRESET_NOTES[k] || (userPresets[k] ? (userPresets[k]._notes || "One of your saved presets.") : "");
   $("del-preset").disabled = !userPresets[k];
+  modeUI();
 }
 function presetSliderValues(name) {
   const cfg = loadConfig(presetData(name)), out = {};
-  for (const [, key] of SLIDERS) out[key] = key.startsWith("look.") ? (cfg.look[key.slice(5)] ?? 0) : cfg[key];
+  for (const [, key] of SLIDERS) out[key] = key.startsWith("look.") ? (cfg.look[key.slice(5)] ?? 0)
+    : key.startsWith("mono.") ? (cfg.mono?.[key.slice(5)] ?? 0) : cfg[key];
   return out;
 }
 
@@ -83,11 +89,18 @@ function presetSliderValues(name) {
 function get(obj, path) { return path.split(".").reduce((o, k) => o?.[k], obj); }
 function settingsFrom(vals) {
   const s = { preset: $("preset").value, look: {} };
-  for (const [k, v] of Object.entries(vals)) { if (k.startsWith("look.")) s.look[k.slice(5)] = v; else s[k] = v; }
+  const mono = !!presetData(s.preset).mono;
+  for (const [k, v] of Object.entries(vals)) {
+    if (k.startsWith("look.")) s.look[k.slice(5)] = v;
+    else if (k.startsWith("mono.")) { if (mono) (s.mono ||= {})[k.slice(5)] = v; }
+    else s[k] = v;
+  }
+  if (mono) s.mono.filter = filterFor(s.mono.red, s.mono.green);
   return s;
 }
 function fmt(key, v) {
   if (key === "exposure_ev") return (v > 0 ? "+" : "") + v.toFixed(2) + " EV";
+  if (key.startsWith("mono.")) return Math.round(v) + "%";
   if (key.startsWith("look.") || key === "highlights") return (v > 0 ? "+" : "") + Math.round(v);
   return v.toFixed(2);
 }
@@ -101,19 +114,35 @@ function buildSliders() {
     $(g).appendChild(row);
     const r = row.querySelector("input");
     if (track) r.style.setProperty("--track", track);
-    r.addEventListener("input", () => { values[key] = +r.value; $("o-" + key).textContent = fmt(key, +r.value); changed(); });
+    r.addEventListener("input", () => { values[key] = +r.value; $("o-" + key).textContent = fmt(key, +r.value); if (key.startsWith("mono.")) syncFilter(); changed(); });
     const reset = () => { setValue(key, presetDefaults[key]); changed(); };
     r.addEventListener("dblclick", reset);
     row.querySelector("output").addEventListener("click", reset);
   }
 }
 function setValue(key, v) { values[key] = v; $("s-" + key).value = v; $("o-" + key).textContent = fmt(key, v); }
-function applyPreset(name) { presetDefaults = presetSliderValues(name); for (const [k, v] of Object.entries(presetDefaults)) setValue(k, v); }
+function applyPreset(name) { presetDefaults = presetSliderValues(name); for (const [k, v] of Object.entries(presetDefaults)) setValue(k, v); syncFilter(); }
 function loadSettings(s) {
   const name = s && s.preset && presetExists(s.preset) ? s.preset : (store.get("aero-last-preset", DEFAULT_PRESET));
   $("preset").value = presetExists(name) ? name : DEFAULT_PRESET; presetNote();
   applyPreset($("preset").value);
-  if (s) for (const [, key] of SLIDERS) { const v = key.startsWith("look.") ? s.look?.[key.slice(5)] : s[key]; if (v !== undefined) setValue(key, v); }
+  if (s) for (const [, key] of SLIDERS) {
+    const v = key.startsWith("look.") ? s.look?.[key.slice(5)] : key.startsWith("mono.") ? s.mono?.[key.slice(5)] : s[key];
+    if (v !== undefined) setValue(key, v);
+  }
+  syncFilter();
+}
+// ---- black & white (HIE) mode ---------------------------------------------------------
+function filterFor(red, green) {
+  for (const [k, f] of Object.entries(HIE_FILTERS)) if (f.red === +red && f.green === +green) return k;
+  return "custom";
+}
+function syncFilter() { $("hie-filter").value = filterFor(values["mono.red"], values["mono.green"]); }
+function modeUI() {   // show only the controls that do something for this preset
+  const mono = !!presetData($("preset").value).mono;
+  $("g-mono").style.display = mono ? "" : "none";
+  for (const id of ["g-wb", "g-foliage", "g-sky", "g-skin"]) $(id).style.display = mono ? "none" : "";
+  $("s-saturation").closest(".row").style.display = mono ? "none" : "";
 }
 
 // ---- per-photo settings ----------------------------------------------------------
@@ -340,6 +369,7 @@ function presetFromValues(label) {
   delete data.label;
   for (const k of BASIC_KEYS) data[k] = cfg[k];
   data.look = cfg.look;
+  if (cfg.mono) data.mono = cfg.mono;
   data._notes = `Saved from Aerochrome Studio on ${new Date().toISOString().slice(0, 16).replace("T", " ")}, based on ${s.preset.replace(/^user:/, "")}.`;
   return { ...data, label };
 }
@@ -491,6 +521,12 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   });
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => reg.update()).catch(() => {});
 }
+
+$("hie-filter").innerHTML = Object.entries(HIE_FILTERS).map(([k, f]) => `<option value="${k}">${esc(f.label)}</option>`).join("") + '<option value="custom" disabled>Custom mix</option>';
+$("hie-filter").addEventListener("change", () => {
+  const f = HIE_FILTERS[$("hie-filter").value]; if (!f) return;
+  setValue("mono.red", f.red); setValue("mono.green", f.green); changed();
+});
 
 // ---- start ------------------------------------------------------------------------------------
 buildSliders();

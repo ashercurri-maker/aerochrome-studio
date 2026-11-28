@@ -13,7 +13,7 @@
   - Skin: tone, and a fix for a green cast
   - Exposure, highlights, contrast and saturation
 - **No halos.** Every adjustment works inside the colour conversion itself rather than through hue masks, so you never get halos around leaves.
-- **Presets.** One for each filter setup, triple bandpass and yellow filter. You can save your own looks and share them as files.
+- **Presets.** One colour preset for each filter setup (triple bandpass and yellow filter), plus a Kodak HIE style black & white infrared preset for each. The B&W presets let you pick the lens filter you'd have used with HIE: #87, #29, #25 red, orange or yellow. You can save your own looks and share them as files.
 - **Per-photo settings,** with copy and paste between photos.
 - **Export.** Full-size JPEGs, plus an optional 16-bit TIFF for further editing.
 - **Works offline and installs as an app.**
@@ -43,6 +43,7 @@ Aerochrome Studio rebuilds those three layers from a full-spectrum digital captu
 |---|---|
 | Full-spectrum camera + Tiffen #12 yellow + MidOpt triple bandpass | *Triple bandpass* |
 | Full-spectrum camera + Tiffen #12 yellow only (set a custom white balance on foliage) | *Yellow filter* (still being tuned) |
+| Either setup, for black & white infrared | *Kodak HIE B&W* for your setup |
 
 ## On iPhone
 Tap **Open photos…**, then **Choose File** to pick RAW files from Files or iCloud Drive. The Photos library may give the page a JPEG instead of the RAW. When an export finishes, tap **Save** to put the results in Photos.
