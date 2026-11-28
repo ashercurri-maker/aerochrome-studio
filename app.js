@@ -163,11 +163,12 @@ function wbOptions(wb) {
   return { userMul: m };
 }
 // Same LibRaw settings as io.load_image: linear-ish 16-bit, raw camera colour, no auto-brightening.
-async function decodeRaw(file, wb, half) {
+async function decodeRaw(file, wb, half, id) {
   const raw = new LibRaw();
   try {
     const buf = new Uint8Array(await file.arrayBuffer());
     await raw.open(buf, { outputBps: 16, outputColor: 0, noAutoBright: true, highlight: 0, halfSize: half, ...wbOptions(wb) });
+    if (id && !photoMeta[id]) { try { photoMeta[id] = await raw.metadata(true); if (id === current) showInfo(); } catch (e) {} }
     const img = await raw.imageData();
     if (!img || !img.data || img.data.BYTES_PER_ELEMENT !== 2) throw new Error("this RAW format could not be decoded");
     return { kind: "raw", codes: img.data, w: img.width, h: img.height };
@@ -180,7 +181,49 @@ async function decodeImage(file) {
   const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
   return { kind: "img", rgba: d, w: bmp.width, h: bmp.height };
 }
-function decode(f, wb, half) { return f.ext === "raw" ? decodeRaw(f.file, wb, half) : decodeImage(f.file); }
+function decode(f, wb, half) {
+  if (f.ext === "raw") return decodeRaw(f.file, wb, half, f.id);
+  return decodeImage(f.file).then((d) => { photoMeta[f.id] ||= { width: d.w, height: d.h }; return d; });
+}
+
+// ---- photo info ("i" button) ------------------------------------------------------------
+const photoMeta = {};   // id -> LibRaw metadata
+function infoRows(f) {
+  const m = photoMeta[f.id] || {}, rows = [];
+  const add = (k, v) => { if (v !== undefined && v !== null && v !== "" && !(typeof v === "number" && !isFinite(v))) rows.push([k, v]); };
+  add("File", f.name);
+  const cam = [m.camera_make, m.camera_model].filter(Boolean).join(" ");
+  add("Camera", cam);
+  const lens = m.lens && (m.lens.Lens || m.lens.makernotes?.Lens);
+  add("Lens", lens && lens.trim());
+  if (m.focal_len > 0) add("Focal length", `${+m.focal_len.toFixed(1)} mm` + (m.lens?.FocalLengthIn35mmFormat > 0 && m.lens.FocalLengthIn35mmFormat !== m.focal_len ? ` (${m.lens.FocalLengthIn35mmFormat} mm full-frame equivalent)` : ""));
+  if (m.shutter > 0) add("Shutter", m.shutter >= 0.3 ? `${+m.shutter.toFixed(1)} s` : `1/${Math.round(1 / m.shutter)} s`);
+  if (m.aperture > 0) add("Aperture", `f/${+m.aperture.toFixed(1)}`);
+  if (m.iso_speed > 0) add("ISO", Math.round(m.iso_speed));
+  if (m.timestamp) {   // camera clock time (RAWs store no time zone)
+    const d = new Date(m.timestamp);
+    if (!isNaN(d) && d.getUTCFullYear() > 1990) add("Taken", d.toLocaleString(undefined, { timeZone: "UTC", dateStyle: "medium", timeStyle: "medium" }));
+  }
+  if (m.width) { const sw = m.flip === 5 || m.flip === 6; const w = sw ? m.height : m.width, h = sw ? m.width : m.height; add("Dimensions", `${w} × ${h} (${(w * h / 1e6).toFixed(1)} MP)`); }
+  if (m.color_data?.raw_bps) add("Bit depth", `${m.color_data.raw_bps}-bit RAW`);
+  add("File size", f.file.size >= 1e6 ? `${(f.file.size / 1e6).toFixed(1)} MB` : `${Math.round(f.file.size / 1e3)} KB`);
+  if (!m.camera_model && f.ext === "raw") add("Note", "Reading camera details…");
+  return rows;
+}
+function showInfo() {
+  if (!$("info").classList.contains("open")) return;
+  const f = files.find((x) => x.id === current);
+  if (!f) { $("info").classList.remove("open"); $("info-btn").setAttribute("aria-expanded", "false"); return; }
+  $("info-body").innerHTML = infoRows(f).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join("");
+}
+$("info-btn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const open = !$("info").classList.contains("open");
+  $("info").classList.toggle("open", open); $("info-btn").setAttribute("aria-expanded", String(open));
+  showInfo();
+});
+document.addEventListener("click", (e) => { if (!e.target.closest("#info")) { $("info").classList.remove("open"); $("info-btn").setAttribute("aria-expanded", "false"); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("info").classList.remove("open"); $("info-btn").setAttribute("aria-expanded", "false"); } });
 const wbKey = (f, wb) => f.id + "|" + (f.ext === "raw" ? JSON.stringify(wb) : "img");
 
 async function ensureLoaded(f, cfg) {
@@ -336,6 +379,7 @@ function select(id) {
   document.querySelectorAll("#list .item").forEach((el) => el.classList.toggle("on", el.dataset.id === id));
   loadSettings(edits[id]);
   render();
+  showInfo();
 }
 $("clear-all").onclick = () => { for (const f of files) { engine.postMessage({ type: "forget", prefix: f.id + "|" }); delete thumbData[f.id]; } files = []; staleThumbs.clear(); current = null; showFiles(); emptyView(); };
 

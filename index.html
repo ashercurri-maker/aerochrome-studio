@@ -60,6 +60,17 @@
   #badge.before { color: #fff; background: #000c; }
   #busy { position: absolute; top: 14px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity .15s; }
   #busy.on { opacity: 1; }
+  #info-btn { position: absolute; top: 10px; right: 12px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #fff4; background: #000a;
+              color: #fff; font: italic 600 14px/1 Georgia, "Times New Roman", serif; cursor: pointer; display: none; z-index: 3; }
+  #info-btn:hover, #info-btn[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); }
+  main:not(.empty) #info-btn { display: block; }
+  main:not(.empty) #busy { right: 46px; top: 18px; }
+  #info { position: absolute; top: 42px; right: 12px; z-index: 4; display: none; background: #1d1c20f2; border: 1px solid var(--line); border-radius: 10px;
+          padding: 10px 14px; min-width: 240px; max-width: min(360px, calc(100% - 24px)); box-shadow: 0 10px 30px #000a; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #info.open { display: block; }
+  #info dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
+  #info dt { color: var(--muted); white-space: nowrap; }
+  #info dd { margin: 0; word-break: break-word; }
   #welcome { max-width: 440px; text-align: center; color: var(--muted); padding: 10px; }
   #welcome h1 { color: var(--text); font-size: 26px; margin: 0 0 6px; letter-spacing: -.01em; }
   #welcome .swatch { height: 6px; border-radius: 3px; margin: 0 auto 18px; width: 140px; background: linear-gradient(90deg, #c8102e, #e0336b, #f2a541, #f4e3b1, #2c6fd6); }
@@ -110,6 +121,9 @@
     .side { order: 3; border-left: 0; padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
     #badge { top: max(12px, env(safe-area-inset-top)); left: 12px; }
     #busy { top: max(14px, env(safe-area-inset-top)); right: 14px; }
+    #info-btn { top: max(8px, env(safe-area-inset-top)); right: 10px; }
+    main:not(.empty) #busy { top: max(17px, env(safe-area-inset-top)); right: 44px; }
+    #info { top: calc(max(8px, env(safe-area-inset-top)) + 32px); right: 10px; max-height: calc(100% - 50px); overflow-y: auto; }
     .mobile-about { display: block !important; }
   }
   .mobile-about { display: none; color: var(--muted); font-size: 12px; padding: 14px 2px 0; }
@@ -153,6 +167,8 @@
   </div>
   <div id="badge"></div>
   <div id="busy"></div>
+  <button id="info-btn" title="Photo info" aria-label="Photo info" aria-expanded="false" aria-controls="info">i</button>
+  <div id="info" role="dialog" aria-label="Photo info"><dl id="info-body"></dl></div>
 </main>
 
 <section class="side">
