@@ -16,43 +16,20 @@ export const DEFAULT_CONFIG = {
 // The presets that ship with the tool (same files as presets/*.json).
 export const BUILTIN_PRESETS = {
   triple_bandpass: {
-    label: "Triple bandpass (standard)",
+    label: "Triple bandpass",
     _notes: "Tiffen #12 + MidOpt triple bandpass, full-spectrum camera.",
     method: "subtract", method_params: { k_r: 0.95, k_g: 1.15, ir_gain: 1.0, r_gain: 0.41, g_gain: 0.32 },
     raw_wb: "unity", model_space: "linear", normalize_percentile: 99.5, white_point: 0.97,
     wb_ir: 1.0, wb_r: 1.0, wb_g: 1.0, saturation: 1.25, contrast: 1.25, exposure_ev: 1.0,
   },
-  look_bright_poppy: {
-    label: "Bright poppy (pink-red, airy)",
-    _notes: "Bright poppy Aerochrome: pink-red foliage, light airy tones, clean azure blues, pale skin. Built on triple_bandpass.",
-    method: "subtract", method_params: { k_r: 0.95, k_g: 1.15, ir_gain: 1.0, r_gain: 0.41, g_gain: 0.32 },
-    raw_wb: "unity", model_space: "linear", normalize_percentile: 99.5, white_point: 0.97,
-    wb_ir: 1.0, wb_r: 1.0, wb_g: 1.0, saturation: 1.3, contrast: 1.15, exposure_ev: 1.35,
-    look: { temp: 0, tint: 0, foliage: 45, sky_hue: -40, sky_vibrance: 25, skin: -35 },
-  },
-  look_violent_red: {
-    label: "Violent red (deep, punchy)",
-    _notes: "Violent, tortured red Aerochrome: heavily choked deep red foliage, denser exposure, deep blues, yellow skin. Built on triple_bandpass.",
-    method: "subtract", method_params: { k_r: 0.95, k_g: 1.15, ir_gain: 1.0, r_gain: 0.41, g_gain: 0.32 },
-    raw_wb: "unity", model_space: "linear", normalize_percentile: 99.5, white_point: 0.97,
-    wb_ir: 1.0, wb_r: 1.0, wb_g: 1.0, saturation: 1.35, contrast: 1.45, exposure_ev: 0.75,
-    look: { temp: 5, tint: 0, foliage: -85, sky_hue: -20, sky_vibrance: 55, skin: 40 },
-  },
   yellow_infrachrome: {
-    label: "Yellow filter: Infrachrome model",
+    label: "Yellow filter",
     _notes: "Tiffen #12 + UV filter, single shot. Infrachrome (JW Wong IRG Image Transform) model.",
     method: "infrachrome",
     method_params: { gamma_rx: 1.585, frac_rx: 0.30, gamma_ry: 1.148, frac_ry: 0.70, gamma_gx: 1.738, frac_gx: 0.40,
                      gamma_gy: 1.445, frac_gy: 0.60, gamma_by: 1.000, frac_by: 0.60 },
     raw_wb: "camera", model_space: "srgb", normalize_percentile: 99.5, white_point: 0.97,
     wb_ir: 1.0, wb_r: 0.8, wb_g: 0.96, saturation: 1.1, contrast: 1.0,
-  },
-  yellow_subtract: {
-    label: "Yellow filter: channel mixer",
-    _notes: "Tiffen #12 + UV filter, single shot. Channel-mixer style.",
-    method: "subtract", method_params: { k_r: 1.14, k_g: 1.10, ir_gain: 1.58, r_gain: 1.94, g_gain: 1.52 },
-    raw_wb: "camera", model_space: "srgb", normalize_percentile: 99.5, white_point: 0.97,
-    wb_ir: 1.0, wb_r: 1.0, wb_g: 1.0, saturation: 1.0, contrast: 1.0,
   },
 };
 export const DEFAULT_PRESET = "triple_bandpass";

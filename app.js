@@ -20,10 +20,7 @@ const SLIDERS = [
 ];
 const PRESET_NOTES = {
   triple_bandpass: "For a full-spectrum camera with a Tiffen #12 yellow filter plus a MidOpt triple bandpass filter.",
-  look_bright_poppy: "Triple bandpass setup, tuned for pink-red foliage, light airy tones and clean azure skies.",
-  look_violent_red: "Triple bandpass setup, tuned for deep choked reds, punchy contrast and deep blues.",
-  yellow_infrachrome: "For a full-spectrum camera with a Tiffen #12 yellow filter only (Infrachrome-style model). Set a custom white balance on foliage in camera.",
-  yellow_subtract: "For a full-spectrum camera with a Tiffen #12 yellow filter only (simple channel-mixer model).",
+  yellow_infrachrome: "For a full-spectrum camera with a Tiffen #12 yellow filter only. Set a custom white balance on foliage in the camera. This preset is still being tuned.",
 };
 const RAW_EXTS = ["dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw", "raw", "3fr", "iiq", "erf", "kdc", "mrw", "x3f", "rwl"];
 const IMG_EXTS = ["jpg", "jpeg", "png"];

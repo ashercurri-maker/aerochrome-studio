@@ -13,7 +13,7 @@
   - Skin: tone, and a fix for a green cast
   - Exposure, highlights, contrast and saturation
 - **No halos.** Every adjustment works inside the colour conversion itself rather than through hue masks, so you never get halos around leaves.
-- **Presets.** Bright poppy, violent red, and the base presets for a triple bandpass filter and a yellow-only filter. You can save your own and share them as files.
+- **Presets.** One for each filter setup, triple bandpass and yellow filter. You can save your own looks and share them as files.
 - **Per-photo settings,** with copy and paste between photos.
 - **Export.** Full-size JPEGs, plus an optional 16-bit TIFF for further editing.
 - **Works offline and installs as an app.**
@@ -39,10 +39,10 @@ That swap gives the familiar look:
 Aerochrome Studio rebuilds those three layers from a full-spectrum digital capture and maps them the same way.
 
 ## Which preset should I use?
-| Your camera setup | Start with |
+| Your camera setup | Preset |
 |---|---|
-| Full-spectrum camera + Tiffen #12 yellow + MidOpt triple bandpass | *Triple bandpass (standard)*, *Bright poppy* or *Violent red* |
-| Full-spectrum camera + Tiffen #12 yellow only (set a custom white balance on foliage) | *Yellow filter: Infrachrome model* or *Yellow filter: channel mixer* |
+| Full-spectrum camera + Tiffen #12 yellow + MidOpt triple bandpass | *Triple bandpass* |
+| Full-spectrum camera + Tiffen #12 yellow only (set a custom white balance on foliage) | *Yellow filter* (still being tuned) |
 
 ## On iPhone
 Tap **Open photos…**, then **Choose File** to pick RAW files from Files or iCloud Drive. The Photos library may give the page a JPEG instead of the RAW. When an export finishes, tap **Save** to put the results in Photos.
