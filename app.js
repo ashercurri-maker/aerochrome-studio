@@ -212,6 +212,7 @@ async function render() {
     if (cv.width !== r.w || cv.height !== r.h) { cv.width = r.w; cv.height = r.h; }
     cv.getContext("2d").putImageData(new ImageData(r.rgba, r.w, r.h), 0, 0);
     cv.classList.add("on"); $("welcome").style.display = "none"; $("main").classList.remove("empty");
+    if (!showBefore) refreshCurrentThumb();
     $("badge").textContent = showBefore ? "Before (preset only)" : f.name;
     $("badge").classList.toggle("before", showBefore);
   } catch (e) {
@@ -250,14 +251,68 @@ function showFiles() {
     const row = document.createElement("div");
     row.className = "item" + (f.id === current ? " on" : "") + (edits[f.id] ? " edited" : "");
     row.dataset.id = f.id;
-    row.innerHTML = `<span class="dot" title="Edited"></span><button class="name" title="${esc(f.name)}">${esc(f.name)}</button><button class="x" title="Close" aria-label="Close ${esc(f.name)}">×</button>`;
+    row.innerHTML = `<span class="dot" title="Edited"></span><canvas class="thumb" aria-hidden="true"></canvas><button class="name" title="${esc(f.name)}">${esc(f.name)}</button><button class="x" title="Close" aria-label="Close ${esc(f.name)}">×</button>`;
     row.querySelector(".name").onclick = () => select(f.id);
     row.querySelector(".x").onclick = () => closeFile(f.id);
+    row.querySelector(".thumb").onclick = () => select(f.id);
     $("list").appendChild(row);
+    drawThumb(f.id);
   }
+  queueThumbs();
 }
+
+// ---- thumbnails -------------------------------------------------------------------
+// Each open photo gets a tiny render of its converted look. They are made one at a
+// time in the background from the same half-size decode the preview uses, and the
+// photo being edited updates its thumbnail shortly after the sliders stop.
+const thumbData = {};             // id -> {rgba, w, h}
+const staleThumbs = new Set();
+let thumbBusy = false;
+const waits = {};                 // how long a thumbnail has waited for the preview's decode
+function drawThumb(id) {
+  const t = thumbData[id], row = [...document.querySelectorAll("#list .item")].find((el) => el.dataset.id === id);
+  if (!t || !row) return;
+  const c = row.querySelector(".thumb");
+  c.width = t.w; c.height = t.h;
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(t.rgba), t.w, t.h), 0, 0);
+  c.classList.add("on");
+}
+function settingsOf(id) {
+  return id === current ? settingsFrom(values) : (edits[id] || { preset: store.get("aero-last-preset", DEFAULT_PRESET) });
+}
+function queueThumbs(ids) {
+  for (const f of files) if (!thumbData[f.id]) staleThumbs.add(f.id);
+  for (const id of ids || []) staleThumbs.add(id);
+  if (!thumbBusy) thumbWorker();
+}
+async function thumbWorker() {
+  thumbBusy = true;
+  while (staleThumbs.size) {
+    // the photo on screen first, then the others in list order
+    const id = staleThumbs.has(current) ? current : files.find((f) => staleThumbs.has(f.id))?.id;
+    if (!id) { staleThumbs.clear(); break; }
+    staleThumbs.delete(id);
+    const f = files.find((x) => x.id === id); if (!f) continue;
+    if (busyExport) { staleThumbs.add(id); await new Promise((r) => setTimeout(r, 1500)); continue; }
+    try {
+      const settings = settingsOf(id), preset = presetData(settings.preset), cfg = configFor(preset, settings);
+      const key = wbKey(f, cfg.raw_wb);
+      if (!(await ask({ type: "has", key })).thumb) {
+        // the preview decodes the photo on screen; others wait until the preview is idle
+        if ((id === current && (waits[id] = (waits[id] || 0) + 1) < 60) || inFlight) { staleThumbs.add(id); await new Promise((r) => setTimeout(r, 300)); continue; }
+        const d = await decode(f, cfg.raw_wb, true);
+        await ask({ type: "load", key, ...d }, [d.kind === "raw" ? d.codes.buffer : d.rgba.buffer]);
+      }
+      const r = await ask({ type: "thumb", key, preset, settings });
+      if (files.some((x) => x.id === id)) { thumbData[id] = { rgba: r.rgba, w: r.w, h: r.h }; drawThumb(id); }
+    } catch (e) { /* a photo that can't be decoded just keeps an empty thumbnail */ }
+  }
+  thumbBusy = false;
+}
+let thumbTimer = null;
+function refreshCurrentThumb() { clearTimeout(thumbTimer); const id = current; thumbTimer = setTimeout(() => id && queueThumbs([id]), 250); }
 function closeFile(id) {
-  files = files.filter((f) => f.id !== id);
+  files = files.filter((f) => f.id !== id); delete thumbData[id];
   engine.postMessage({ type: "forget", prefix: id + "|" });
   if (current === id) current = null;
   showFiles();
@@ -282,7 +337,7 @@ function select(id) {
   loadSettings(edits[id]);
   render();
 }
-$("clear-all").onclick = () => { for (const f of files) engine.postMessage({ type: "forget", prefix: f.id + "|" }); files = []; current = null; showFiles(); emptyView(); };
+$("clear-all").onclick = () => { for (const f of files) { engine.postMessage({ type: "forget", prefix: f.id + "|" }); delete thumbData[f.id]; } files = []; staleThumbs.clear(); current = null; showFiles(); emptyView(); };
 
 const pick = () => $("file-in").click();
 $("pick").onclick = pick; $("pick2").onclick = pick;
@@ -347,6 +402,7 @@ function doPasteAll() {
   for (const f of files) edits[f.id] = JSON.parse(JSON.stringify(clipboard));
   store.set("aero-edits", edits); markEdited();
   if (current) { loadSettings(edits[current]); render(); }
+  queueThumbs(files.map((f) => f.id));
   log(`Pasted settings onto all ${files.length} open photos.`);
 }
 const nameOf = (id) => files.find((f) => f.id === id)?.name || "";

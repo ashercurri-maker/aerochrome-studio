@@ -41,6 +41,9 @@
   #files .item .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 4px; flex: none; visibility: hidden; }
   #files .item.edited .dot { visibility: visible; }
   #files .item.on .dot { background: #fff; }
+  #files .item .thumb { width: 44px; height: 30px; flex: none; border-radius: 3px; background: #2b2931; object-fit: cover; margin-left: 2px; cursor: pointer; }
+  #files .item .thumb.on { background: none; }
+  #files .item.on .thumb { box-shadow: 0 0 0 1px #fff8; }
   #files button.name { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit;
                   padding: 7px 10px; border-radius: 6px; cursor: pointer; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #files .about { margin-top: auto; padding: 14px 8px 4px; color: var(--muted); font-size: 12px; }

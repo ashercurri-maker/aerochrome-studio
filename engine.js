@@ -4,6 +4,8 @@ import { configFor, renderLinear, makePixelFn, normFactor, normFactorCodes, line
 import { encode as encodeJPEG } from "./vendor/jpeg-encoder.js";
 
 const PREVIEW_EDGE = 1600;     // long edge of the preview, px (same as the Mac tool)
+const THUMB_EDGE = 120;        // long edge of the list thumbnails
+const thumbs = new Map();      // key -> tiny linear image, kept for every open photo
 const LUT = linearLUT();
 const cache = new Map();       // key -> {lin, w, h}; last 6 kept
 
@@ -19,8 +21,8 @@ function toLinear(msg) {
 }
 
 // Studio.linear: box-downsample so the long edge is at most PREVIEW_EDGE
-function downsample(lin, w, h) {
-  const f = Math.max(1, Math.ceil(Math.max(w, h) / PREVIEW_EDGE));
+function downsample(lin, w, h, edge = PREVIEW_EDGE) {
+  const f = Math.max(1, Math.ceil(Math.max(w, h) / edge));
   if (f === 1) return { lin, w, h };
   const W = Math.floor(w / f), H = Math.floor(h / f), out = new Float32Array(W * H * 3), inv = 1 / (f * f);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -95,9 +97,15 @@ onmessage = ({ data: msg }) => {
       const d = downsample(toLinear(msg), msg.w, msg.h);
       cache.delete(msg.key); cache.set(msg.key, d);
       while (cache.size > 6) cache.delete(cache.keys().next().value);
+      thumbs.set(msg.key, downsample(d.lin, d.w, d.h, THUMB_EDGE));
       postMessage({ type: "loaded", id: msg.id, w: d.w, h: d.h });
     } else if (msg.type === "has") {
-      postMessage({ type: "has", id: msg.id, has: cache.has(msg.key) });
+      postMessage({ type: "has", id: msg.id, has: cache.has(msg.key), thumb: thumbs.has(msg.key) });
+    } else if (msg.type === "thumb") {
+      const t = thumbs.get(msg.key);
+      if (!t) return postMessage({ type: "error", id: msg.id, error: "no thumbnail", missing: true });
+      const rgba = renderLinear(t.lin, configFor(msg.preset, msg.settings));
+      postMessage({ type: "rendered", id: msg.id, rgba, w: t.w, h: t.h }, [rgba.buffer]);
     } else if (msg.type === "render") {
       const d = cache.get(msg.key);
       if (!d) return postMessage({ type: "error", id: msg.id, error: "not loaded", missing: true });
@@ -109,6 +117,7 @@ onmessage = ({ data: msg }) => {
       postMessage({ type: "exported", id: msg.id, files }, files.map((f) => f.bytes.buffer));
     } else if (msg.type === "forget") {
       for (const k of [...cache.keys()]) if (k.startsWith(msg.prefix)) cache.delete(k);
+      for (const k of [...thumbs.keys()]) if (k.startsWith(msg.prefix)) thumbs.delete(k);
     }
   } catch (e) {
     postMessage({ type: "error", id: msg.id, error: String((e && e.message) || e) });
