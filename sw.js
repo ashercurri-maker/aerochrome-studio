@@ -1,6 +1,6 @@
 // Offline support: keeps a copy of the app so it opens without internet.
 // Bump VERSION whenever any file below changes.
-const VERSION = "aero-v6";
+const VERSION = "aero-v7";
 const FILES = ["./", "index.html", "app.js", "aero.js", "engine.js", "manifest.webmanifest",
   "vendor/jpeg-encoder.js", "vendor/libraw/index.js", "vendor/libraw/worker.js", "vendor/libraw/libraw.js", "vendor/libraw/libraw.wasm",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];

@@ -23,8 +23,8 @@ const SLIDERS = [
 const PRESET_NOTES = {
   triple_bandpass: "For a full-spectrum camera with a Tiffen #12 yellow filter plus a MidOpt triple bandpass filter.",
   hie_bw: "Black & white infrared like Kodak HIE: foliage and skin glow white, skies go dark. For the triple bandpass setup. Pick the lens filter below.",
-  hie_bw_yellow: "Black & white infrared like Kodak HIE: foliage and skin glow white, skies go dark. For the yellow-filter-only setup (still being tuned). Pick the lens filter below.",
-  yellow_infrachrome: "For a full-spectrum camera with a Tiffen #12 yellow filter only. Set a custom white balance on foliage in the camera. This preset is still being tuned.",
+  hie_bw_yellow: "Black & white infrared like Kodak HIE: foliage and skin glow white, skies go dark. For the yellow-filter-only setup (#12 or #15, ideally with a UV filter). Still being tuned. Pick the lens filter below.",
+  yellow_infrachrome: "For a full-spectrum camera with a Tiffen #12 or #15 yellow filter only. Adding a UV filter can give cleaner colour separation. Set a custom white balance on foliage in the camera. This preset is still being tuned.",
 };
 const RAW_EXTS = ["dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "pef", "srw", "raw", "3fr", "iiq", "erf", "kdc", "mrw", "x3f", "rwl"];
 const IMG_EXTS = ["jpg", "jpeg", "png"];

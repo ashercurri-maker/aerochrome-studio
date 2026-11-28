@@ -42,8 +42,10 @@ Aerochrome Studio rebuilds those three layers from a full-spectrum digital captu
 | Your camera setup | Preset |
 |---|---|
 | Full-spectrum camera + Tiffen #12 yellow + MidOpt triple bandpass | *Triple bandpass* |
-| Full-spectrum camera + Tiffen #12 yellow only (set a custom white balance on foliage) | *Yellow filter* (still being tuned) |
+| Full-spectrum camera + Tiffen #12 or #15 yellow only (set a custom white balance on foliage) | *Yellow filter* (still being tuned) |
 | Either setup, for black & white infrared | *Kodak HIE B&W* for your setup |
+
+With the yellow-only setup, adding a UV filter alongside the yellow filter can give cleaner colour separation.
 
 ## On iPhone
 Tap **Open photos…**, then **Choose File** to pick RAW files from Files or iCloud Drive. The Photos library may give the page a JPEG instead of the RAW. When an export finishes, tap **Save** to put the results in Photos.
