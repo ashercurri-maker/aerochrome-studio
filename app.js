@@ -19,6 +19,11 @@ const SLIDERS = [
   ["g-basic", "highlights", "Highlights", -100, 100, 1, "Pull down", "Lift", ""],
   ["g-basic", "contrast", "Contrast", 0.5, 2, 0.01, "Flat", "Punchy", ""],
   ["g-basic", "saturation", "Saturation", 0, 2, 0.01, "Muted", "Rich", ""],
+  ["g-calib", "calib.ir_red", "Infrared removed from red", -100, 100, 1, "Less", "More", ""],
+  ["g-calib", "calib.ir_green", "Infrared removed from green", -100, 100, 1, "Less", "More", ""],
+  ["g-calib", "calib.ir", "Infrared strength", -100, 100, 1, "Weaker", "Stronger", "linear-gradient(90deg,#3a3840,#d0202a)"],
+  ["g-calib", "calib.red", "Red light strength", -100, 100, 1, "Weaker", "Stronger", "linear-gradient(90deg,#3a3840,#3f9b57)"],
+  ["g-calib", "calib.green", "Green light strength", -100, 100, 1, "Weaker", "Stronger", "linear-gradient(90deg,#3a3840,#3d6fd8)"],
 ];
 const PRESET_NOTES = {
   triple_bandpass: "For a full-spectrum camera with a Tiffen #12 yellow filter plus a MidOpt triple bandpass filter.",
@@ -81,7 +86,8 @@ function presetNote() {
 function presetSliderValues(name) {
   const cfg = loadConfig(presetData(name)), out = {};
   for (const [, key] of SLIDERS) out[key] = key.startsWith("look.") ? (cfg.look[key.slice(5)] ?? 0)
-    : key.startsWith("mono.") ? (cfg.mono?.[key.slice(5)] ?? 0) : cfg[key];
+    : key.startsWith("mono.") ? (cfg.mono?.[key.slice(5)] ?? 0)
+    : key.startsWith("calib.") ? (cfg.calib?.[key.slice(6)] ?? 0) : cfg[key];
   return out;
 }
 
@@ -92,6 +98,7 @@ function settingsFrom(vals) {
   const mono = !!presetData(s.preset).mono;
   for (const [k, v] of Object.entries(vals)) {
     if (k.startsWith("look.")) s.look[k.slice(5)] = v;
+    else if (k.startsWith("calib.")) (s.calib ||= {})[k.slice(6)] = v;
     else if (k.startsWith("mono.")) { if (mono) (s.mono ||= {})[k.slice(5)] = v; }
     else s[k] = v;
   }
@@ -101,7 +108,7 @@ function settingsFrom(vals) {
 function fmt(key, v) {
   if (key === "exposure_ev") return (v > 0 ? "+" : "") + v.toFixed(2) + " EV";
   if (key.startsWith("mono.")) return Math.round(v) + "%";
-  if (key.startsWith("look.") || key === "highlights") return (v > 0 ? "+" : "") + Math.round(v);
+  if (key.startsWith("look.") || key.startsWith("calib.") || key === "highlights") return (v > 0 ? "+" : "") + Math.round(v);
   return v.toFixed(2);
 }
 function buildSliders() {
@@ -127,7 +134,8 @@ function loadSettings(s) {
   $("preset").value = presetExists(name) ? name : DEFAULT_PRESET; presetNote();
   applyPreset($("preset").value);
   if (s) for (const [, key] of SLIDERS) {
-    const v = key.startsWith("look.") ? s.look?.[key.slice(5)] : key.startsWith("mono.") ? s.mono?.[key.slice(5)] : s[key];
+    const v = key.startsWith("look.") ? s.look?.[key.slice(5)] : key.startsWith("mono.") ? s.mono?.[key.slice(5)]
+      : key.startsWith("calib.") ? s.calib?.[key.slice(6)] : s[key];
     if (v !== undefined) setValue(key, v);
   }
   syncFilter();
@@ -143,12 +151,25 @@ function modeUI() {   // show only the controls that do something for this prese
   $("g-mono").style.display = mono ? "" : "none";
   for (const id of ["g-wb", "g-foliage", "g-sky", "g-skin"]) $(id).style.display = mono ? "none" : "";
   $("s-saturation").closest(".row").style.display = mono ? "none" : "";
+  // Calibration only works on the subtract method (every built-in preset uses it)
+  $("calib").style.display = loadConfig(presetData($("preset").value)).method === "subtract" ? "" : "none";
+  calibBadge();
 }
+// "Calibration (adjusted)" in the panel title, so a changed calibration is never hidden
+function calibBadge() {
+  const on = SLIDERS.some(([, k]) => k.startsWith("calib.") && values[k]);
+  $("calib-on").hidden = !on;
+}
+$("calib-reset").addEventListener("click", () => {
+  for (const [, k] of SLIDERS) if (k.startsWith("calib.")) setValue(k, 0);
+  changed();
+});
 
 // ---- per-photo settings ----------------------------------------------------------
 let saveTimer = null;
 function persist() { clearTimeout(saveTimer); saveTimer = setTimeout(() => store.set("aero-edits", edits), 300); }
 function changed() {
+  calibBadge();
   if (current) { edits[current] = settingsFrom(values); persist(); markEdited(); }
   render();
 }
@@ -469,6 +490,7 @@ function presetFromValues(label) {
   delete data.label;
   for (const k of BASIC_KEYS) data[k] = cfg[k];
   data.look = cfg.look;
+  if (Object.values(cfg.calib).some((v) => v)) data.calib = cfg.calib; else delete data.calib;
   if (cfg.mono) data.mono = cfg.mono;
   data._notes = `Saved from Aerochrome Studio on ${new Date().toISOString().slice(0, 16).replace("T", " ")}, based on ${s.preset.replace(/^user:/, "")}.`;
   return { ...data, label };

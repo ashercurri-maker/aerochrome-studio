@@ -102,6 +102,12 @@
   button.link { background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: 12px; cursor: pointer; padding: 4px 2px; }
   button.link:hover { color: var(--text); }
   .hint { color: var(--muted); font-size: 12px; margin: 8px 2px 0; }
+  details.group > summary { list-style: none; cursor: pointer; }
+  details.group > summary::-webkit-details-marker { display: none; }
+  details.group > summary h2 { display: flex; align-items: center; gap: 6px; }
+  details.group > summary h2::before { content: "▸"; font-size: 10px; transition: transform .15s; }
+  details.group[open] > summary h2::before { transform: rotate(90deg); }
+  details.group .on { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--accent, #e2b43a); border: 1px solid currentColor; border-radius: 8px; padding: 0 6px; font-size: 10px; }
   .check { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 13px; }
   #log { white-space: pre-wrap; font-size: 12px; line-height: 1.45; color: var(--muted); background: #121115; border-radius: 6px;
          padding: 8px; margin-top: 10px; max-height: 180px; overflow-y: auto; display: none; }
@@ -188,6 +194,15 @@
   <div class="group" id="g-sky"><h2>Sky &amp; water</h2></div>
   <div class="group" id="g-skin"><h2>Skin</h2></div>
   <div class="group" id="g-basic"><h2>Tone</h2></div>
+
+  <details class="group" id="calib">
+    <summary><h2>Calibration <span id="calib-on" class="on" hidden>adjusted</span></h2></summary>
+    <p class="hint" style="margin-top:0">Only needed if your photos come out with a strong colour cast that the sliders above can't fix, for example because your camera or filter differs from the one the preset was made on. These change the conversion itself. At 0 the preset is used exactly as it is.</p>
+    <p class="hint">Find something white or grey in the photo (a road, a wall, clouds) and make it look neutral. Too red everywhere: lower <i>Infrared strength</i>. Too green: lower <i>Red light strength</i>. Too blue: lower <i>Green light strength</i>. If foliage looks washed out or orange rather than red, try more <i>Infrared removed</i>.</p>
+    <div id="g-calib"></div>
+    <div class="btns"><button class="b" id="calib-reset">Reset calibration</button></div>
+    <p class="hint">Calibration is kept with each photo, copied and pasted with its settings, and saved in your presets, so you only need to do it once per camera.</p>
+  </details>
 
   <div class="group">
     <h2>Settings &amp; export</h2>

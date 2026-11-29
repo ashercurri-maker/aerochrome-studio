@@ -6,11 +6,15 @@
 
 export const DEFAULT_LOOK = { temp: 0, tint: 0, foliage: 0, sky_hue: 0, sky_vibrance: 0, skin: 0, skin_green: 0 };
 export const BASIC_KEYS = ["exposure_ev", "highlights", "contrast", "saturation"];
+// Calibration sliders (-100..100, 0 = the preset exactly as it is). They adjust
+// the conversion itself, for cameras/filters that differ from the ones the
+// presets were fitted on. See calibrate().
+export const DEFAULT_CALIB = { ir_red: 0, ir_green: 0, ir: 0, red: 0, green: 0 };
 
 export const DEFAULT_CONFIG = {
   method: "infrachrome", method_params: {}, raw_wb: "camera", model_space: "srgb",
   normalize_percentile: 99.5, white_point: 0.97, wb_ir: 1.0, wb_r: 0.8, wb_g: 0.96,
-  exposure_ev: 0.0, highlights: 0.0, saturation: 1.0, contrast: 1.0, look: { ...DEFAULT_LOOK },
+  exposure_ev: 0.0, highlights: 0.0, saturation: 1.0, contrast: 1.0, look: { ...DEFAULT_LOOK }, calib: { ...DEFAULT_CALIB },
 };
 
 // The presets that ship with the tool (same files as presets/*.json).
@@ -68,9 +72,11 @@ export function loadConfig(preset, overrides) {
     delete user._notes; delete user.label;
     const mp = user.method_params || {}; delete user.method_params;
     const lk = user.look || {}; delete user.look;
+    const cb = user.calib || {}; delete user.calib;
     Object.assign(cfg, user);
     cfg.method_params = { ...cfg.method_params, ...mp };
     cfg.look = { ...cfg.look, ...lk };
+    cfg.calib = { ...cfg.calib, ...cb };
   }
   for (const [k, v] of Object.entries(overrides || {})) cfg[k] = v;
   return cfg;
@@ -83,6 +89,9 @@ export function configFor(preset, settings) {
   const look = { ...DEFAULT_LOOK };
   for (const [k, v] of Object.entries((settings && settings.look) || {})) if (k in DEFAULT_LOOK) look[k] = +v;
   cfg.look = look;
+  const calib = { ...cfg.calib };
+  for (const [k, v] of Object.entries((settings && settings.calib) || {})) if (k in DEFAULT_CALIB) calib[k] = +v;
+  cfg.calib = calib;
   // Black & white (HIE) mode: the colour look sliders don't apply
   cfg.mono = cfg.mono ? { ...cfg.mono, ...((settings && settings.mono) || {}) } : null;
   if (cfg.mono) cfg.look = { ...DEFAULT_LOOK };
@@ -104,6 +113,26 @@ const FOLIAGE_FALLBACK_POWER = 0.6;
 const SKY_AZURE = 0.5, SKY_TEAL = 1.0, SKY_DEEP = 0.8, SKY_MUTE = 0.85;
 const SKIN_POWER = 0.9, SKIN_SIGMA = 0.35, SKIN_GREEN_SHIFT = 0.6, SKIN_GREEN_CENTRE = 0.05;
 const EPS = 0.004;
+
+// pipeline.calibrate: the Calibration sliders, applied to the subtract method's
+// numbers before anything else. At 0 a number is left exactly as it is.
+//   ir_red / ir_green: how much infrared is taken out of the red / green pixels
+//                      (k_r / k_g), x0.5 at -100 to x1.5 at +100
+//   ir / red / green:  strength of the infrared / red / green light (ir_gain,
+//                      r_gain, g_gain), -1 to +1 stop
+export const CALIB_K_RANGE = 0.5, CALIB_GAIN_STOPS = 1.0;
+export function calibrate(cfg) {
+  const c = cfg.calib || {};
+  if (cfg.method !== "subtract" || !Object.keys(DEFAULT_CALIB).some((k) => c[k])) return cfg.method_params;
+  const p = { ...SUBTRACT_DEFAULTS, ...cfg.method_params };
+  const kmul = (v) => 1 + CALIB_K_RANGE * v / 100, gmul = (v) => 2 ** (CALIB_GAIN_STOPS * v / 100);
+  if (c.ir_red) p.k_r *= kmul(c.ir_red);
+  if (c.ir_green) p.k_g *= kmul(c.ir_green);
+  if (c.ir) p.ir_gain *= gmul(c.ir);
+  if (c.red) p.r_gain *= gmul(c.red);
+  if (c.green) p.g_gain *= gmul(c.green);
+  return p;
+}
 
 // look.choke
 export function choke(cfg, look) {
@@ -132,7 +161,7 @@ const smoothPos = (x) => { let t = x / 0.7; t = t < 0 ? 0 : t > 1 ? 1 : t; retur
 // sRGB (0..1) into out[0..2].
 export function makePixelFn(cfg) {
   const look = cfg.look || {};
-  const P = choke(cfg, look);
+  const P = choke({ ...cfg, method_params: calibrate(cfg) }, look);
   const method = cfg.method;
   const linear = cfg.model_space === "linear";
   const anyLook = Object.keys(DEFAULT_LOOK).some((k) => look[k]);
