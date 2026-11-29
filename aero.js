@@ -14,7 +14,7 @@ export const DEFAULT_CALIB = { ir_red: 0, ir_green: 0, ir: 0, red: 0, green: 0 }
 export const DEFAULT_CONFIG = {
   method: "infrachrome", method_params: {}, raw_wb: "camera", model_space: "srgb",
   normalize_percentile: 99.5, white_point: 0.97, wb_ir: 1.0, wb_r: 0.8, wb_g: 0.96,
-  exposure_ev: 0.0, highlights: 0.0, saturation: 1.0, contrast: 1.0, look: { ...DEFAULT_LOOK }, calib: { ...DEFAULT_CALIB },
+  exposure_ev: 0.0, highlights: 0.0, saturation: 1.0, contrast: 1.0, protect_highlights: true, look: { ...DEFAULT_LOOK }, calib: { ...DEFAULT_CALIB },
 };
 
 // The presets that ship with the tool (same files as presets/*.json).
@@ -248,6 +248,7 @@ export function makePixelFn(cfg) {
   const sat = cfg.saturation, con = cfg.contrast;
   const wir = cfg.wb_ir, wr = cfg.wb_r, wg = cfg.wb_g, wr0 = wr, wg0 = wg;
   const srgbModel = cfg.model_space === "srgb";
+  const protect = cfg.protect_highlights !== false;
 
   if (cfg.mono) {
     // Monochrome infrared: a weighted mix of the isolated infrared, visible red and
@@ -256,6 +257,7 @@ export function makePixelFn(cfg) {
     if (wr + wgr > 1) { const t2 = wr + wgr; wr /= t2; wgr /= t2; }
     const wi = 1 - wr - wgr;
     return (r, g, b, o) => {
+      if (protect) { const m = r > g ? (r > b ? r : b) : (g > b ? g : b); if (m > 1) { r /= m; g /= m; b /= m; } }
       r = c01(r); g = c01(g); b = c01(b);
       if (srgbModel) { r = srgbEnc(r); g = srgbEnc(g); b = srgbEnc(b); }
       mfn(r, g, b, o);
@@ -270,7 +272,10 @@ export function makePixelFn(cfg) {
   }
 
   return (r, g, b, o) => {
-    // normalised input, clipped
+    // normalised input, clipped. With protect_highlights, a pixel brighter than
+    // white is scaled down as a whole so its colour ratios survive; clipping one
+    // channel alone upsets the infrared subtraction (white turns pink/purple).
+    if (protect) { const m = r > g ? (r > b ? r : b) : (g > b ? g : b); if (m > 1) { r /= m; g /= m; b /= m; } }
     r = c01(r); g = c01(g); b = c01(b);
     if (srgbModel) { r = srgbEnc(r); g = srgbEnc(g); b = srgbEnc(b); }
     mfn(r, g, b, o);
