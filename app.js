@@ -45,6 +45,7 @@ let files = [];            // [{id, file, name, ext}]
 let current = null;        // id of the photo on screen
 let edits = store.get("aero-edits", {});          // id -> settings
 let userPresets = store.get("aero-presets", {});  // "user:slug" -> preset data
+let myCalib = store.get("aero-calib-defaults", {}); // preset name -> calibration saved with "Use as my default"
 let clipboard = null, presetDefaults = {}, values = {};
 let inFlight = false, pending = false, showBefore = false;
 let dirHandle = null;
@@ -67,7 +68,12 @@ function ask(msg, transfer = [], onProgress) {
 }
 
 // ---- presets -----------------------------------------------------------------
-function presetData(name) { return BUILTIN_PRESETS[name] || userPresets[name] || BUILTIN_PRESETS[DEFAULT_PRESET]; }
+function originalPresetData(name) { return BUILTIN_PRESETS[name] || userPresets[name] || BUILTIN_PRESETS[DEFAULT_PRESET]; }
+// The preset as this browser uses it: the original, plus the user's own default calibration if they saved one
+function presetData(name) {
+  const p = originalPresetData(name), c = myCalib[presetExists(name) ? name : DEFAULT_PRESET];
+  return c ? { ...p, calib: { ...(p.calib || {}), ...c } } : p;
+}
 function presetExists(name) { return !!(BUILTIN_PRESETS[name] || userPresets[name]); }
 function presetLabel(name) { return BUILTIN_PRESETS[name]?.label || userPresets[name]?.label || name; }
 function fillPresets(sel) {
@@ -156,13 +162,76 @@ function modeUI() {   // show only the controls that do something for this prese
   calibBadge();
 }
 // "Calibration (adjusted)" in the panel title, so a changed calibration is never hidden
+const CALIB_KEYS = SLIDERS.map(([, k]) => k).filter((k) => k.startsWith("calib."));
 function calibBadge() {
-  const on = SLIDERS.some(([, k]) => k.startsWith("calib.") && values[k]);
+  const on = CALIB_KEYS.some((k) => values[k]);
+  const name = $("preset").value, mine = !!myCalib[name];
+  const isMine = mine && CALIB_KEYS.every((k) => +values[k] === +presetDefaults[k]);
   $("calib-on").hidden = !on;
+  $("calib-on").textContent = isMine ? "my default" : "adjusted";
+  $("calib-restore").disabled = !mine;
+  $("calib-save-default").disabled = isMine || (!mine && !on);
+  $("calib-default-note").textContent = mine
+    ? `Photos you open with ${presetLabel(name)} start with your saved calibration. Restore original goes back to the preset's own.`
+    : `Happy with a calibration? Make it the starting point for every photo you open with ${presetLabel(name)}.`;
 }
 $("calib-reset").addEventListener("click", () => {
-  for (const [, k] of SLIDERS) if (k.startsWith("calib.")) setValue(k, 0);
+  for (const k of CALIB_KEYS) setValue(k, presetDefaults[k] ?? 0);
   changed();
+});
+$("calib-save-default").addEventListener("click", () => {
+  const name = $("preset").value, c = {};
+  for (const k of CALIB_KEYS) c[k.slice(6)] = +values[k];
+  myCalib[name] = c; store.set("aero-calib-defaults", myCalib);
+  presetDefaults = presetSliderValues(name);
+  changed(); queueThumbs(files.map((f) => f.id));
+  log(`This calibration is now your default for ${presetLabel(name)}.`);
+});
+$("calib-restore").addEventListener("click", () => {
+  const name = $("preset").value;
+  delete myCalib[name]; store.set("aero-calib-defaults", myCalib);
+  presetDefaults = presetSliderValues(name);
+  for (const k of CALIB_KEYS) setValue(k, presetDefaults[k]);
+  changed(); queueThumbs(files.map((f) => f.id));
+  log(`${presetLabel(name)} is back to its original calibration.`);
+});
+
+// Eyedropper: click a white or grey spot to set Red / Green light strength
+let picking = false;
+function setPicking(on) {
+  picking = on && !!current;
+  $("main").classList.toggle("picking", picking);
+  $("eyedrop").classList.toggle("on", picking);
+  $("eyedrop").textContent = picking ? "Now click the photo… (Esc to cancel)" : "Pick something white or grey";
+}
+$("eyedrop").addEventListener("click", () => {
+  if (!current) { $("pick-msg").textContent = "Open a photo first."; return; }
+  setPicking(!picking);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && picking) setPicking(false); });
+$("view").addEventListener("click", async (e) => {
+  if (!picking) return;
+  setPicking(false);
+  const cv = $("view"), rect = cv.getBoundingClientRect();
+  const x = (e.clientX - rect.left) / rect.width * cv.width, y = (e.clientY - rect.top) / rect.height * cv.height;
+  const f = files.find((x) => x.id === current);
+  const settings = settingsFrom(values), preset = presetData(settings.preset);
+  try {
+    const key = await ensureLoaded(f, configFor(preset, settings));
+    const { result: r } = await ask({ type: "sample", key, preset, settings, x, y, r: 4 });
+    const msg = {
+      clipped: "That spot is blown out in the original photo, so its colour can't be measured. Pick a white or grey that isn't overexposed.",
+      dark: "That spot is too dark to measure. Pick a brighter white or grey.",
+      red: "After removing infrared, that spot has almost no red light left. Lower Infrared removed from red a little and try again.",
+      green: "After removing infrared, that spot has almost no green light left. Lower Infrared removed from green a little and try again.",
+      outside: "Click inside the photo.",
+    };
+    if (!r.ok) { $("pick-msg").textContent = msg[r.reason]; return; }
+    setValue("calib.red", r.red); setValue("calib.green", r.green); changed();
+    $("pick-msg").textContent = r.clamped
+      ? `Set Red light ${fmt("calib.red", r.red)} and Green light ${fmt("calib.green", r.green)}. That spot needed more than the sliders allow, so it's only partly neutral. Try another spot, or check that it really is white or grey.`
+      : `Set Red light ${fmt("calib.red", r.red)} and Green light ${fmt("calib.green", r.green)}, so the spot you picked is now neutral. Pick again any time.`;
+  } catch (err) { $("pick-msg").textContent = "Couldn't measure that spot: " + err.message; }
 });
 
 // ---- per-photo settings ----------------------------------------------------------
@@ -437,7 +506,7 @@ addEventListener("drop", async (e) => {
 function setBefore(on) { if (showBefore !== on) { showBefore = on; render(); } }
 document.addEventListener("keydown", (e) => { if (e.key === "\\" && !e.repeat && e.target.type !== "text") setBefore(true); });
 document.addEventListener("keyup", (e) => { if (e.key === "\\") setBefore(false); });
-$("view").addEventListener("pointerdown", () => setBefore(true));
+$("view").addEventListener("pointerdown", () => { if (!picking) setBefore(true); });
 addEventListener("pointerup", () => setBefore(false));
 addEventListener("pointercancel", () => setBefore(false));
 $("view").addEventListener("contextmenu", (e) => e.preventDefault());

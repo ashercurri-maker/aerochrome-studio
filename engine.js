@@ -1,6 +1,6 @@
 // Background worker: keeps the small linear previews, renders them when a slider
 // moves, and does full-size exports. Nothing here touches the network.
-import { configFor, renderLinear, makePixelFn, normFactor, normFactorCodes, linearLUT, linearFromRGBA } from "./aero.js";
+import { configFor, renderLinear, neutralCalib, methodInput, makePixelFn, normFactor, normFactorCodes, linearLUT, linearFromRGBA } from "./aero.js";
 import { encode as encodeJPEG } from "./vendor/jpeg-encoder.js";
 
 const PREVIEW_EDGE = 1600;     // long edge of the preview, px (same as the Mac tool)
@@ -112,6 +112,24 @@ onmessage = ({ data: msg }) => {
       cache.delete(msg.key); cache.set(msg.key, d);
       const rgba = renderLinear(d.lin, configFor(msg.preset, msg.settings));
       postMessage({ type: "rendered", id: msg.id, rgba, w: d.w, h: d.h }, [rgba.buffer]);
+    } else if (msg.type === "sample") {
+      // Eyedropper: average a small patch of the preview and work out the
+      // calibration that makes it neutral
+      const d = cache.get(msg.key);
+      if (!d) return postMessage({ type: "error", id: msg.id, error: "not loaded", missing: true });
+      const cfg = configFor(msg.preset, msg.settings), k = normFactor(d.lin, cfg);
+      const s = [0, 0, 0]; let n = 0, hot = false;
+      const x0 = Math.round(msg.x), y0 = Math.round(msg.y), R = msg.r;
+      for (let y = Math.max(0, y0 - R); y <= Math.min(d.h - 1, y0 + R); y++)
+        for (let x = Math.max(0, x0 - R); x <= Math.min(d.w - 1, x0 + R); x++) {
+          const j = (y * d.w + x) * 3;
+          for (let c = 0; c < 3; c++) { s[c] += d.lin[j + c]; if (d.lin[j + c] > 0.98) hot = true; }
+          n++;
+        }
+      if (!n) return postMessage({ type: "sampled", id: msg.id, result: { ok: false, reason: "outside" } });
+      const z = methodInput(cfg, s[0] / n * k, s[1] / n * k, s[2] / n * k);
+      const result = hot ? { ok: false, reason: "clipped" } : neutralCalib(cfg, z);
+      postMessage({ type: "sampled", id: msg.id, result });
     } else if (msg.type === "export") {
       const files = exportImage(msg);
       postMessage({ type: "exported", id: msg.id, files }, files.map((f) => f.bytes.buffer));

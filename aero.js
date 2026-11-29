@@ -134,6 +134,35 @@ export function calibrate(cfg) {
   return p;
 }
 
+// Eyedropper: the Red / Green light strength values that make one sample come
+// out neutral grey. z is the sample as the method sees it (normalised, clipped,
+// and sRGB-encoded for "srgb" presets). Infrared strength and the "Infrared
+// removed" sliders are kept as they are. The foliage slider keeps grey neutral,
+// so it doesn't upset the result.
+export function neutralCalib(cfg, z) {
+  const base = { ...SUBTRACT_DEFAULTS, ...calibrate({ ...cfg, calib: { ...cfg.calib, red: 0, green: 0 } }) };
+  const ir = z[2] * base.ir_gain * cfg.wb_ir;
+  if (!(z[2] > 1e-4) || ir <= 0) return { ok: false, reason: "dark" };
+  const solve = (res, gain, wb) => {
+    if (!(res > 0.02 * z[2])) return null;          // almost nothing left after removing infrared
+    return 100 * Math.log2(ir / (res * wb) / gain) / CALIB_GAIN_STOPS;
+  };
+  const red = solve(z[0] - base.k_r * z[2], base.r_gain, cfg.wb_r);
+  const green = solve(z[1] - base.k_g * z[2], base.g_gain, cfg.wb_g);
+  if (red === null) return { ok: false, reason: "red" };
+  if (green === null) return { ok: false, reason: "green" };
+  const cl = (v) => Math.max(-100, Math.min(100, Math.round(v)));
+  return { ok: true, red: cl(red), green: cl(green), clamped: cl(red) !== Math.round(red) || cl(green) !== Math.round(green) };
+}
+
+// The input to the method for one linear pixel, already scaled by the
+// normalisation factor (the first steps of makePixelFn).
+export function methodInput(cfg, r, g, b) {
+  if (cfg.protect_highlights !== false) { const m = Math.max(r, g, b); if (m > 1) { r /= m; g /= m; b /= m; } }
+  const z = [c01(r), c01(g), c01(b)];
+  return cfg.model_space === "srgb" ? z.map(srgbEnc) : z;
+}
+
 // look.choke
 export function choke(cfg, look) {
   const f = (look.foliage || 0) / 100;
